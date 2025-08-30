@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Compte à rebours analogique (MQTT)</title>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+  :root {
+    --bg: linear-gradient(180deg,#0f172a,#071024);
+    --panel: rgba(255,255,255,0.04);
+    --muted: #9ca3af;
+    --accent: #f59e0b;
+  }
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial}
+  body{display:flex;align-items:center;justify-content:center;background:var(--bg);color:#e6eef8}
+  .wrap{width:min(700px,95vw);max-width:900px;padding:20px;display:grid;grid-template-columns:1fr 320px;gap:20px}
+  .clock-box{display:flex;align-items:center;justify-content:center;min-height:360px}
+  svg{width:100%;height:auto;max-width:600px;display:block}
+  .panel{background:var(--panel);border:1px solid rgba(255,255,255,0.06);padding:16px;border-radius:12px}
+  .title{font-size:14px;color:var(--muted);margin:0 0 6px}
+  .big{font-size:28px;font-weight:700;margin:0 0 8px}
+  .status{font-size:13px;color:var(--muted)}
+  .small{font-size:12px;color:var(--muted);margin-top:8px}
+  .num-display{font-family:monospace;background:rgba(0,0,0,0.15);padding:8px;border-radius:6px;display:inline-block}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="clock-box panel" id="clockContainer">
+      <!-- SVG cadran, viewBox 0..100 pour faciliter calcul -->
+      <svg viewBox="0 0 100 100" role="img" aria-label="Horloge de décompte">
+        <!-- fond -->
+        <defs>
+          <radialGradient id="g" cx="50%" cy="40%">
+            <stop offset="0%" stop-color="#ffffff22"/>
+            <stop offset="70%" stop-color="#00000000"/>
+          </radialGradient>
+        </defs>
+        <circle cx="50" cy="50" r="48" fill="#0b1220"/>
+        <circle cx="50" cy="50" r="48" fill="url(#g)"/>
+        <!-- graduations -->
+        <g stroke="#ffffff66" stroke-width="0.6" transform="translate(0,0)">
+          <!-- 12 grandes -->
+          <g stroke-width="1.2">
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(0 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(30 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(60 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(90 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(120 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(150 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(180 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(210 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(240 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(270 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(300 50 50)"/>
+            <line x1="50" y1="7" x2="50" y2="11" transform="rotate(330 50 50)"/>
+          </g>
+          <!-- petites marques -->
+          <g stroke="#ffffff33" stroke-width="0.5">
+            <!-- 48 petites autour; suffisent visuellement -->
+            <g>
+              <!-- pattern -->
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(7.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(15 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(22.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(37.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(45 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(52.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(67.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(75 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(82.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(97.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(105 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(112.5 50 50)"/>
+            </g>
+            <g transform="rotate(15 50 50)">
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(7.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(15 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(22.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(37.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(45 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(52.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(67.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(75 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(82.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(97.5 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(105 50 50)"/>
+              <line x1="50" y1="7.4" x2="50" y2="9.6" transform="rotate(112.5 50 50)"/>
+            </g>
+          </g>
+        </g>
+
+        <!-- chiffres 12/3/6/9 -->
+        <g fill="#ffffffb3" font-size="5.3" font-weight="700" text-anchor="middle" alignment-baseline="central">
+          <text x="50" y="18">12</text>
+          <text x="85.5" y="50.5">3</text>
+          <text x="50" y="83.5">6</text>
+          <text x="14.5" y="50.5">9</text>
+        </g>
+
+        <!-- mains: on place dans un groupe centré (centre=50,50) -->
+        <g id="hands" transform="translate(50 50)">
+          <!-- heure (épaisse) -->
+          <rect id="hourHand" x="-1.6" y="-18" width="3.2" height="24" rx="1.6" fill="#fff" />
+          <!-- minute -->
+          <rect id="minuteHand" x="-1" y="-28" width="2" height="34" rx="1" fill="#f3f4f6" />
+          <!-- seconde -->
+          <rect id="secondHand" x="-0.5" y="-34" width="1" height="38" rx="0.5" fill="#ef4444" />
+          <circle cx="0" cy="0" r="2.2" fill="#f59e0b" stroke="#0008" stroke-width="0.3"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <p class="title">Statut MQTT</p>
+      <p class="big" id="status">Connexion…</p>
+      <p class="small">Topic: <span id="topicName" class="num-display">test/countdown</span></p>
+      <p class="small">Dernier message: <span id="lastMsg">—</span></p>
+      <p class="small">Valeur (HH:MM:SS): <span id="value" class="num-display">—</span></p>
+      <p class="small" style="margin-top:8px;color:var(--muted)">Conseils si ça ne marche pas: ouvrir la console du navigateur (F12) pour voir les erreurs réseau / websocket.</p>
+    </div>
+  </div>
+
+<script>
+/* ====== REMPLACE ICI PAR TA CONFIG (utilise la même URL WebSocket qui a marché pour toi) ====== */
+const MQTT_BROKER_URL = 'wss://f1139403dc0242dda0a0a7b711380bab.s1.eu.hivemq.cloud:8884/mqtt';
+const MQTT_OPTIONS = {
+  username: 'hivemq.webclient.1756483559482',
+  password: 'H.hJu79$GiK<wZ3gb0O;',
+  keepalive: 60,
+  reconnectPeriod: 2000,
+  clean: true,
+  connectTimeout: 30 * 1000,
+  clientId: 'web_' + Math.random().toString(16).substr(2,8)
+};
+const MQTT_TOPIC = 'test/countdown';
+/* ============================================================================================ */
+
+const statusEl = document.getElementById('status');
+const lastMsgEl = document.getElementById('lastMsg');
+const valueEl = document.getElementById('value');
+document.getElementById('topicName').textContent = MQTT_TOPIC;
+
+let targetSeconds = null;      // seconds remaining at last MQTT message
+let lastMsgTs = null;          // Date.now() when that message arrived
+let connected = false;
+
+function logStatus(s){
+  statusEl.textContent = s;
+}
+
+// connect MQTT (mqtt.js)
+const client = mqtt.connect(MQTT_BROKER_URL, MQTT_OPTIONS);
+
+client.on('connect', () => {
+  connected = true;
+  logStatus('Connecté au broker');
+  client.subscribe(MQTT_TOPIC, (err) => {
+    if (err) logStatus('Abonnement échoué: ' + err.message);
+    else logStatus('Abonné à ' + MQTT_TOPIC);
+  });
+});
+
+client.on('reconnect', () => { logStatus('Reconnexion...'); });
+client.on('close', () => { connected = false; logStatus('Connexion fermée'); });
+client.on('error', (e) => { logStatus('Erreur: ' + (e && e.message ? e.message : e)); console.error(e); });
+
+client.on('message', (topic, payload) => {
+  const s = payload.toString().trim();
+  valueEl.textContent = s;
+  lastMsgEl.textContent = new Date().toLocaleTimeString();
+  // parsing HH:MM:SS
+  const m = s.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+  if (!m) {
+    console.warn('Format inattendu:', s);
+    return;
+  }
+  const h = parseInt(m[1],10);
+  const mm = parseInt(m[2],10);
+  const ss = parseInt(m[3],10);
+  targetSeconds = h*3600 + mm*60 + ss;
+  lastMsgTs = Date.now();
+});
+
+/* Animation loop: calcule le "temps courant" en soustrayant le temps écoulé depuis le dernier message.
+   Puis calcule les angles (avec fractions) pour des mouvements fluides. */
+const hourHand = document.getElementById('hourHand');
+const minuteHand = document.getElementById('minuteHand');
+const secondHand = document.getElementById('secondHand');
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  if (targetSeconds === null) return; // rien reçu encore
+
+  let elapsed = (Date.now() - lastMsgTs) / 1000.0;
+  let curr = targetSeconds - elapsed;
+  if (curr < 0) curr = 0;
+
+  // heures, minutes, secondes en flottant
+  const hoursF = (curr / 3600);
+  const minsF  = (curr / 60);
+  const secsF  = curr % 60;
+
+  // angles (360 deg)
+  const hourAngle = (hoursF % 12) * 30;           // 30 deg par heure
+  const minuteAngle = (minsF % 60) * 6;           // 6 deg par minute (minsF contient fraction)
+  const secondAngle = (secsF) * 6;                // 6 deg par seconde (secsF contient fraction)
+
+  // Appliquer rotation autour du centre (50,50)
+  hourHand.setAttribute('transform', `rotate(${hourAngle} 0 0)`);
+  minuteHand.setAttribute('transform', `rotate(${minuteAngle} 0 0)`);
+  secondHand.setAttribute('transform', `rotate(${secondAngle} 0 0)`);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
